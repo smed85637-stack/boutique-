@@ -116,7 +116,18 @@
       </div>
     </section>
 
-    <section id="productsSection" class="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-12">
+    <section class="max-w-7xl mx-auto px-4 md:px-6 py-6">
+      <div class="flex items-end justify-between gap-4 mb-4">
+        <div>
+          <h3 class="text-xl md:text-2xl font-black">الأقسام</h3>
+          <p class="text-slate-500 text-sm">اختر قسمًا لعرض المنتجات بسرعة</p>
+        </div>
+        <button onclick="selectCategory('all')" class="btn bg-white border px-4 py-2 rounded-xl font-bold text-sm">عرض الكل</button>
+      </div>
+      <div id="quickCategories" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2 md:gap-3"></div>
+    </section>
+
+    <section id="productsSection" class="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-10">
       <div class="flex items-end justify-between gap-4 mb-5">
         <div>
           <h3 class="text-2xl md:text-3xl font-black">المنتجات</h3>
@@ -218,9 +229,17 @@
               </div>
               <div class="grid sm:grid-cols-2 gap-3">
                 <div><label class="block text-sm font-bold mb-1">اسم المنتج</label><input id="productName" required class="w-full border border-slate-200 rounded-2xl px-4 py-3"></div>
-                <div><label class="block text-sm font-bold mb-1">القسم</label><input id="productCategory" required class="w-full border border-slate-200 rounded-2xl px-4 py-3" placeholder="غذائية، مشروبات..."></div>
+                <div>
+                  <label class="block text-sm font-bold mb-1">القسم</label>
+                  <input id="productCategory" list="categorySuggestions" required class="w-full border border-slate-200 rounded-2xl px-4 py-3" placeholder="اختر أو اكتب قسم جديد">
+                  <datalist id="categorySuggestions"></datalist>
+                </div>
                 <div><label class="block text-sm font-bold mb-1">السعر</label><input id="productPrice" type="number" min="0" step="0.01" required class="w-full border border-slate-200 rounded-2xl px-4 py-3"></div>
                 <div><label class="block text-sm font-bold mb-1">الكمية</label><input id="productQty" type="number" min="0" required class="w-full border border-slate-200 rounded-2xl px-4 py-3"></div>
+              </div>
+              <div>
+                <label class="block text-sm font-bold mb-2">اختيار سريع للقسم</label>
+                <div id="adminCategoryQuick" class="flex flex-wrap gap-2 max-h-36 overflow-y-auto p-2 bg-slate-50 rounded-2xl"></div>
               </div>
               <div><label class="block text-sm font-bold mb-1">وصف المنتج</label><textarea id="productDesc" rows="3" class="w-full border border-slate-200 rounded-2xl px-4 py-3"></textarea></div>
               <div class="grid grid-cols-2 gap-2">
@@ -314,6 +333,44 @@
 <script>
 const ADMIN_EMAIL = "Client@gmail.com";
 const ADMIN_PASS = "1234";
+
+const DEFAULT_CATEGORIES = [
+  {name:"مواد غذائية", icon:"🥫"},
+  {name:"مشروبات", icon:"🥤"},
+  {name:"حلويات وشوكولاتة", icon:"🍫"},
+  {name:"قهوة وشاي", icon:"☕"},
+  {name:"توابل وبهارات", icon:"🌶️"},
+  {name:"أرز ومعكرونة", icon:"🍚"},
+  {name:"زيوت وسمن", icon:"🫙"},
+  {name:"معلبات", icon:"🥫"},
+  {name:"ألبان وأجبان", icon:"🧀"},
+  {name:"مخبوزات", icon:"🥖"},
+  {name:"خضروات", icon:"🥦"},
+  {name:"فواكه", icon:"🍎"},
+  {name:"لحوم ودجاج", icon:"🍗"},
+  {name:"أسماك", icon:"🐟"},
+  {name:"منظفات", icon:"🧼"},
+  {name:"ورقيات ومناديل", icon:"🧻"},
+  {name:"عناية شخصية", icon:"🧴"},
+  {name:"تجميل", icon:"💄"},
+  {name:"عطور", icon:"🌸"},
+  {name:"أطفال", icon:"🧸"},
+  {name:"صحة", icon:"💊"},
+  {name:"منزل ومطبخ", icon:"🍽️"},
+  {name:"ملابس", icon:"👕"},
+  {name:"أحذية", icon:"👟"},
+  {name:"حقائب وإكسسوارات", icon:"👜"},
+  {name:"إلكترونيات", icon:"📱"},
+  {name:"ألعاب", icon:"🎮"},
+  {name:"هدايا", icon:"🎁"},
+  {name:"عروض خاصة", icon:"🔥"},
+  {name:"خدمات رقمية", icon:"💻"}
+];
+
+function categoryIcon(name){
+  const found = DEFAULT_CATEGORIES.find(c => c.name === name);
+  return found ? found.icon : "🏷️";
+}
 
 let products = loadProducts();
 let cart = JSON.parse(localStorage.getItem("cart") || "[]");
@@ -486,12 +543,48 @@ function clearAllProducts(){
   toast("تم حذف جميع المنتجات");
 }
 
-function getCategories(){ return [...new Set(products.map(p => p.category).filter(Boolean))]; }
+function getCategories(){
+  const defaults = DEFAULT_CATEGORIES.map(c => c.name);
+  const fromProducts = products.map(p => p.category).filter(Boolean);
+  return [...new Set([...defaults, ...fromProducts])];
+}
 function renderCategorySelect(){
   const select = document.getElementById("categorySelect");
   const current = select.value || "all";
-  select.innerHTML = `<option value="all">كل الأقسام</option>` + getCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  const cats = getCategories();
+  select.innerHTML = `<option value="all">كل الأقسام</option>` + cats.map(c => `<option value="${escapeHtml(c)}">${categoryIcon(c)} ${escapeHtml(c)}</option>`).join("");
   select.value = [...select.options].some(o => o.value === current) ? current : "all";
+  renderCategorySuggestions(cats);
+}
+function renderCategorySuggestions(cats = getCategories()){
+  const data = document.getElementById("categorySuggestions");
+  if(data) data.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}"></option>`).join("");
+  const quick = document.getElementById("adminCategoryQuick");
+  if(quick){
+    quick.innerHTML = cats.map(c => `<button type="button" onclick="setProductCategory('${escapeHtml(c).replace(/'/g, "&#39;")}')" class="btn bg-white border border-slate-200 hover:bg-teal-50 px-3 py-2 rounded-xl text-xs font-black">${categoryIcon(c)} ${escapeHtml(c)}</button>`).join("");
+  }
+}
+function setProductCategory(cat){
+  document.getElementById("productCategory").value = cat;
+}
+function selectCategory(cat){
+  const select = document.getElementById("categorySelect");
+  if(select){ select.value = cat; renderHome(); scrollToProducts(); }
+}
+function renderQuickCategories(){
+  const wrap = document.getElementById("quickCategories");
+  if(!wrap) return;
+  const active = document.getElementById("categorySelect")?.value || "all";
+  const cats = getCategories();
+  wrap.innerHTML = cats.map(c => {
+    const count = products.filter(p => p.category === c).length;
+    const activeClass = active === c ? "btn-primary text-white" : "bg-white hover:bg-teal-50 text-slate-700";
+    return `<button onclick="selectCategory('${escapeHtml(c).replace(/'/g, "&#39;")}')" class="btn ${activeClass} rounded-3xl p-3 md:p-4 card text-center min-h-[92px] flex flex-col items-center justify-center gap-1">
+      <span class="text-2xl md:text-3xl">${categoryIcon(c)}</span>
+      <span class="font-black text-[11px] md:text-xs leading-5">${escapeHtml(c)}</span>
+      <span class="text-[10px] opacity-70">${count} منتج</span>
+    </button>`;
+  }).join("");
 }
 function getFilteredProducts(){
   const term = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
@@ -509,6 +602,7 @@ function getFilteredProducts(){
 function renderHome(){
   applySettings();
   renderCategorySelect();
+  renderQuickCategories();
   const grid = document.getElementById("productsGrid");
   const empty = document.getElementById("emptyHome");
   const arr = getFilteredProducts();
@@ -541,6 +635,7 @@ function renderHome(){
 }
 function renderAdmin(){
   applySettings();
+  renderCategorySuggestions();
   document.getElementById("settingName").value = settings.name;
   document.getElementById("settingWhatsapp").value = settings.whatsapp;
   document.getElementById("settingCurrency").value = settings.currency;
